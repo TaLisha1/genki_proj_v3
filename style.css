@@ -1,0 +1,79 @@
+/* Общий стиль сайта «Genki — практика японского» */
+:root{--bg:#f6f3ef;--card:#fffdfb;--line:#e2dcd5;--text:#2a2427;--muted:#6f666a;--accent:#8c3b4a;--accent-soft:#f3e4e7;--warn:#9a6a1c;--warn-bg:#fbf1dc;--ok:#2f6b3f;--ok-bg:#e6f2e8;--bad:#a02a2a;--bad-bg:#f8e5e5;--r:12px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:20px 16px 64px}
+a{color:var(--accent)}
+.back{display:inline-block;margin-bottom:10px;text-decoration:none;min-height:44px;line-height:44px}
+h1{font-size:1.5rem;margin:0 0 4px}
+h2{font-size:1.05rem;margin:0 0 10px;display:flex;gap:10px;align-items:center}
+.sub{color:var(--muted);margin:0 0 20px}
+section{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:16px}
+.step{background:var(--accent);color:#fff;border-radius:50%;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:.85rem;flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip,.lesson{font:inherit;color:inherit;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 14px;min-height:44px;cursor:pointer;text-align:left}
+.chip:hover,.lesson:hover{border-color:var(--accent)}
+.chip.on,.lesson.on{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.lessons{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.lesson{padding:12px 14px}
+.lesson b{display:block;color:var(--accent)}
+.lesson .jp{font-size:1.1rem}
+.lesson small{color:var(--muted)}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.toolbar input[type=search]{flex:1 1 220px}
+input[type=search],input[type=number],input[type=text],select,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fff;max-width:100%;min-height:44px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+input:disabled,input.locked{background:#ebe8e4;color:#7d757a}
+.btn{font:inherit;border:1px solid var(--line);background:#fff;color:var(--text);border-radius:8px;padding:8px 14px;min-height:44px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#74303d}
+.btn.big{padding:12px 24px;font-size:1.05rem}
+.count{color:var(--muted);font-size:.9rem;margin-left:auto}
+.count b{color:var(--accent)}
+.list{max-height:480px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+.item{display:flex;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);align-items:flex-start}
+.item:last-child{border-bottom:0}
+.item.sel{background:var(--accent-soft)}
+.item input{margin-top:4px;accent-color:var(--accent);flex:none;width:20px;height:20px}
+.item .body{flex:1;min-width:0;overflow-wrap:anywhere}
+.main{font-weight:600}
+.tag{display:inline-block;font-size:.75rem;border:1px solid var(--line);border-radius:20px;padding:0 8px;color:var(--muted);margin-left:6px;background:#fff;white-space:nowrap}
+.tag.model{border-color:var(--accent);color:var(--accent)}
+.sec{color:var(--muted);font-size:.92rem}
+details{margin-top:4px;font-size:.92rem}
+summary{cursor:pointer;color:var(--accent)}
+details div{padding:3px 0}
+.lhead{position:sticky;top:0;background:#efe9e3;padding:5px 12px;font-size:.85rem;font-weight:600;color:var(--accent);border-bottom:1px solid var(--line);z-index:1}
+.empty{padding:20px;color:var(--muted);text-align:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+label.f{display:block;font-weight:600;margin-bottom:4px}
+.checks label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer}
+.checks input{margin-top:4px;accent-color:var(--accent);width:20px;height:20px;flex:none}
+.note{color:var(--muted);font-size:.9rem}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+textarea#out{width:100%;min-height:420px;font:14px/1.5 ui-monospace,Consolas,monospace;resize:vertical}
+.ok{color:var(--ok)}.err{color:var(--bad)}
+/* главная */
+.home{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:24px}
+.home a{display:block;text-decoration:none;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:28px 22px;min-height:44px}
+.home a:hover{border-color:var(--accent)}
+.home b{display:block;font-size:1.3rem;color:var(--accent);margin-bottom:6px}
+/* карточки */
+.progress{color:var(--muted);margin-bottom:8px}
+.flash{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:28px 16px;text-align:center;margin-bottom:14px}
+.flash .big{font-size:2.6rem;line-height:1.2;overflow-wrap:anywhere}
+.flash .big.ru{font-size:1.7rem}
+.flash .hint{color:var(--muted);font-size:.95rem;margin-top:6px}
+.flash .br{color:var(--muted);font-size:.85em}
+.field{margin-bottom:12px}
+.field input{width:100%;font-size:1.1rem}
+.field input.good{border-color:var(--ok);background:var(--ok-bg)}
+.field input.bad{border-color:var(--bad);background:var(--bad-bg)}
+.fb{border-radius:10px;padding:10px 14px;margin-bottom:12px}
+.fb.good{background:var(--ok-bg);color:var(--ok)}
+.fb.bad{background:var(--bad-bg);color:var(--bad)}
+.fb .ans{color:var(--text);margin-top:6px}
+.errrow{border-bottom:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
+.errrow:last-child{border-bottom:0}
+@media(max-width:600px){.wrap{padding:14px 10px 48px}.count{margin-left:0;width:100%}.flash .big{font-size:2.2rem}}

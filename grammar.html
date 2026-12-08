@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Грамматика — конструктор промта</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<a class="back" href="index.html">← Главная</a>
+<h1>Грамматика — конструктор промта</h1>
+<p class="sub">Выберите материал и параметры, сформируйте промт и вставьте его в новый чат с ChatGPT.</p>
+<main id="app">
+<section><h2><span class="step">1</span>Уроки Genki</h2><div class="lessons" id="lessons"></div></section>
+
+<section><h2><span class="step">2</span>Грамматика</h2>
+<div class="toolbar"><input type="search" id="gSearch" placeholder="Поиск по названию и значению">
+<button type="button" class="btn" id="gAll">Выбрать всё</button><button type="button" class="btn" id="gNone">Снять выбор</button>
+<span class="count">Выбрано: <b id="gCnt">0</b> из <span id="gTot">0</span></span></div>
+<div class="list" id="gList"></div></section>
+
+<section><h2><span class="step">3</span>Лексика</h2>
+<div class="checks"><label><input type="checkbox" id="incNew"><span>Включать новые слова (статус «Новое»)</span></label></div>
+<div class="toolbar"><input type="search" id="wSearch" placeholder="Поиск по написанию, чтению и переводу">
+<button type="button" class="btn" id="wAll">Выбрать всё</button><button type="button" class="btn" id="wNone">Снять выбор</button>
+<span class="count">Выбрано: <b id="wCnt">0</b> из <span id="wTot">0</span></span></div>
+<div class="list" id="wList"></div></section>
+
+<section><h2><span class="step">4</span>Настройка занятия</h2>
+<div class="grid">
+<div><label class="f" for="num">Количество заданий (1–50)</label><input type="number" id="num" min="1" max="50" step="1" value="10"></div>
+<div><label class="f" for="diff">Сложность</label><select id="diff">
+<option value="1">1 — начальная</option><option value="2">2 — базовая</option><option value="3">3 — средняя</option><option value="4">4 — повышенная</option><option value="5">5 — высокая</option></select></div>
+<div style="grid-column:1/-1"><label class="f" for="topic">Тема занятия (необязательно)</label><input type="text" id="topic" style="width:100%" placeholder="например: знакомство, учёба, покупки, свободное время"></div>
+</div>
+<label class="f" style="margin-top:14px">Форматы упражнений</label>
+<div class="checks" id="formats"></div>
+<label class="f" style="margin-top:14px">Пассивный материал</label>
+<div class="checks"><label><input type="checkbox" id="passiveOn" checked><span>Добавить пассивный материал (знакомые слова и конструкции как фон)</span></label></div>
+<div class="toolbar"><label for="plimit">Сколько слов фона:</label><input type="number" id="plimit" min="0" step="1" value="60" style="width:110px"><span class="note" id="pinfo"></span></div>
+<p class="note">Каждый раз при формировании промта слова фона выбираются случайно из подходящих: «Активно» = Да, статус «Изучено» или «На закреплении», из любых уроков, кроме отмеченных вами.</p>
+</section>
+
+<section><h2><span class="step">5</span>Готовый промт</h2>
+<div class="actions">
+<button type="button" class="btn primary" id="gen">Сформировать промт</button>
+<button type="button" class="btn" id="copy">Скопировать промт</button>
+<button type="button" class="btn" id="remind">Скопировать напоминание</button>
+<span id="msg" role="status"></span></div>
+<textarea id="out" placeholder="Здесь появится промт. Его можно редактировать вручную."></textarea></section>
+</main>
+</div>
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script>
+const D = getData();
+const FORMATS = [
+ ["sent", "Перевод отдельных предложений с русского на японский"],
+ ["texts", "Перевод небольших текстов с русского на японский"],
+ ["situation", "Составление японских предложений по описанной ситуации"],
+ ["gaps", "Заполнение пропусков в японских предложениях"],
+ ["fix", "Исправление грамматических и лексических ошибок"]
+];
+const DIFFS = {
+ 1: "1 — начальная: короткие простые предложения, минимум слов",
+ 2: "2 — базовая: простые предложения по образцам из уроков",
+ 3: "3 — средняя: более свободное построение, 1–2 конструкции в предложении",
+ 4: "4 — повышенная: несколько конструкций в предложении, мини-контексты",
+ 5: "5 — высокая: связные мини-тексты, сочетание многих конструкций"
+};
+const REMINDER = [
+ "Напоминаю правила занятия:",
+ "- Используй только слова и грамматику из активного и пассивного списков моего первого сообщения. Ничего лишнего не вводи.",
+ "- Одно задание за раз, без подсказок до моей попытки.",
+ "- После моего ответа покажи: оценку (полностью верно / небольшие ошибки / существенные ошибки), мой вариант, исправленный японский вариант, перевод и объяснение каждой ошибки.",
+ "- В каждом задании используй 1–2 слова из активного списка; пассивные слова — только если без них предложение звучит неестественно.",
+ "- Не придумывай ошибки в правильном ответе; допустимые альтернативы ошибкой не считай.",
+ "Продолжай со следующего задания."
+].join("\n");
+const SKIP_PASSIVE = ["Суффикс", "Фраза-шаблон"];
+const GOOD_G = ["Изучена", "На закреплении"];
+const GOOD_W = ["Изучено", "На закреплении"];
+
+const state = {lessons: new Set(), g: new Set(), w: new Set(), formats: new Set()};
+const includeNew = () => $("incNew").checked;
+
+/* ===== Выборки ===== */
+const gAvail = () => D.grammar.filter(x => state.lessons.has(x.lesson));
+const wAvail = () => D.vocab.filter(x => state.lessons.has(x.lesson) && (includeNew() || x.status !== "Новое"));
+function passiveWords(wIds, incNew){
+  return D.vocab.filter(x => x.active === "Да" && !wIds.has(x.id) && SKIP_PASSIVE.indexOf(x.type) < 0 &&
+    (GOOD_W.indexOf(x.status) >= 0 || (incNew && x.status === "Новое")));
+}
+function passiveGrammar(gIds){
+  return D.grammar.filter(x => x.active === "Да" && !gIds.has(x.id) && GOOD_G.indexOf(x.status) >= 0);
+}
+function prune(){
+  const gi = new Set(gAvail().map(x => x.id)), wi = new Set(wAvail().map(x => x.id));
+  [...state.g].forEach(i => { if (!gi.has(i)) state.g.delete(i); });
+  [...state.w].forEach(i => { if (!wi.has(i)) state.w.delete(i); });
+}
+
+/* ===== Этап 1: уроки ===== */
+function renderLessons(){
+  $("lessons").innerHTML = D.lessons.map(l => {
+    const g = D.grammar.filter(x => x.lesson === l.n).length, w = D.vocab.filter(x => x.lesson === l.n).length;
+    return '<button type="button" class="lesson ' + (state.lessons.has(l.n) ? "on" : "") + '" data-n="' + l.n + '" aria-pressed="' + state.lessons.has(l.n) + '">' +
+      '<b>Урок ' + l.n + '</b><div class="jp" lang="ja">' + esc(l.jp) + '</div><div>' + esc(l.en) + '</div><small>Грамматика: ' + g + ' · Слова: ' + w + '</small></button>';
+  }).join("");
+}
+
+/* ===== Этапы 2–3: списки ===== */
+const norm = s => String(s || "").toLowerCase();
+function gMatch(x, q){ return !q || norm(x.name + " " + (x.meaning || "")).indexOf(q) >= 0; }
+function wMatch(x, q){ return !q || norm([x.word, x.kana, x.meaning, x.extra, x.hint].join(" ")).indexOf(q) >= 0; }
+function gHTML(x){
+  const det = [];
+  if (x.form) det.push("<div><b>Образование:</b> " + esc(x.form) + "</div>");
+  if (x.example) det.push("<div><b>Пример:</b> " + esc(x.example) + (x.exampleRu ? " — " + esc(x.exampleRu) : "") + "</div>");
+  if (x.note) det.push("<div><b>Заметка:</b> " + esc(x.note) + "</div>");
+  return '<label class="item ' + (state.g.has(x.id) ? "sel" : "") + '"><input type="checkbox" data-id="' + x.id + '"' + (state.g.has(x.id) ? " checked" : "") + '>' +
+    '<div class="body"><div><span class="main">' + esc(x.name) + '</span><span class="tag">Урок ' + x.lesson + '</span>' + (x.status ? '<span class="tag">' + esc(x.status) + '</span>' : "") + '</div>' +
+    '<div class="sec">' + esc(x.meaning || "") + '</div>' + (det.length ? "<details><summary>Подробнее</summary>" + det.join("") + "</details>" : "") + '</div></label>';
+}
+function wHTML(x){
+  const det = [];
+  if (x.extra) det.push("<div><b>Доп. значение:</b> " + esc(x.extra) + "</div>");
+  if (x.rule) det.push("<div><b>Правило:</b> " + esc(x.rule) + "</div>");
+  if (x.restr) det.push("<div><b>Ограничение:</b> " + esc(x.restr) + "</div>");
+  if (x.particle) det.push("<div><b>Управление:</b> " + esc(x.particle) + "</div>");
+  if (x.example) det.push("<div><b>Пример:</b> " + esc(x.example) + (x.exampleRu ? " — " + esc(x.exampleRu) : "") + "</div>");
+  if (x.note) det.push("<div><b>Заметка:</b> " + esc(x.note) + "</div>");
+  return '<label class="item ' + (state.w.has(x.id) ? "sel" : "") + '"><input type="checkbox" data-id="' + x.id + '"' + (state.w.has(x.id) ? " checked" : "") + '>' +
+    '<div class="body"><div><span class="main" lang="ja">' + esc(x.word) + '</span> <span class="sec" lang="ja">' + esc(x.kana) + '</span>' +
+    (x.hint ? ' <span class="sec">(' + esc(x.hint) + ')</span>' : "") +
+    (x.type !== "Слово" ? '<span class="tag model">' + esc(x.type) + '</span>' : "") + '<span class="tag">' + esc(x.pos) + '</span>' +
+    '<span class="tag">' + esc(x.status) + '</span><span class="tag">Урок ' + x.lesson + '</span></div>' +
+    '<div>' + esc(x.meaning) + '</div>' + (det.length ? "<details><summary>Подробнее</summary>" + det.join("") + "</details>" : "") + '</div></label>';
+}
+function renderList(kind){
+  const isG = kind === "g", all = isG ? gAvail() : wAvail(), q = norm($(isG ? "gSearch" : "wSearch").value.trim());
+  const shown = all.filter(x => isG ? gMatch(x, q) : wMatch(x, q)), el = $(isG ? "gList" : "wList");
+  if (!state.lessons.size) el.innerHTML = '<div class="empty">Сначала выберите хотя бы один урок.</div>';
+  else if (!shown.length) el.innerHTML = '<div class="empty">Ничего не найдено.</div>';
+  else {
+    let out = "", cur = null;
+    shown.forEach(x => { if (x.lesson !== cur) { cur = x.lesson; out += '<div class="lhead">' + esc(lessonTitle(D, cur)) + "</div>"; } out += isG ? gHTML(x) : wHTML(x); });
+    el.innerHTML = out;
+  }
+  $(isG ? "gCnt" : "wCnt").textContent = (isG ? state.g : state.w).size;
+  $(isG ? "gTot" : "wTot").textContent = all.length;
+}
+function bindList(kind){
+  const isG = kind === "g", sel = isG ? state.g : state.w;
+  $(isG ? "gList" : "wList").addEventListener("change", e => {
+    if (e.target.type !== "checkbox") return;
+    const id = Number(e.target.dataset.id);
+    if (e.target.checked) sel.add(id); else sel.delete(id);
+    e.target.closest(".item").classList.toggle("sel", e.target.checked);
+    $(isG ? "gCnt" : "wCnt").textContent = sel.size;
+    updatePassiveInfo();
+  });
+  $(isG ? "gSearch" : "wSearch").addEventListener("input", () => renderList(kind));
+  const visible = () => { const q = norm($(isG ? "gSearch" : "wSearch").value.trim()); return (isG ? gAvail() : wAvail()).filter(x => isG ? gMatch(x, q) : wMatch(x, q)); };
+  $(isG ? "gAll" : "wAll").addEventListener("click", () => { visible().forEach(x => sel.add(x.id)); renderList(kind); updatePassiveInfo(); });
+  $(isG ? "gNone" : "wNone").addEventListener("click", () => { visible().forEach(x => sel.delete(x.id)); renderList(kind); updatePassiveInfo(); });
+}
+function updatePassiveInfo(){
+  $("pinfo").textContent = "Подходит слов: " + passiveWords(state.w, includeNew()).length + ", конструкций: " + passiveGrammar(state.g).length;
+}
+
+/* ===== Генерация промта ===== */
+function sortByLesson(a, b){ return a.lesson - b.lesson || a.id - b.id; }
+function stripBracketsShort(s){ return String(s || "").replace(/\s*\[[^\]]*\]/g, "").trim(); }
+function buildGrammarActive(list){
+  return list.map((x, i) => {
+    const L = [(i + 1) + ". " + x.name + " (Урок " + x.lesson + ")"];
+    if (x.meaning) L.push("   - Значение / функция: " + x.meaning);
+    if (x.form) L.push("   - Как образуется: " + x.form);
+    if (x.example) L.push("   - Пример: " + x.example);
+    if (x.exampleRu) L.push("   - Перевод примера: " + x.exampleRu);
+    if (x.note) L.push("   - Заметка из базы: " + x.note);
+    return L.join("\n");
+  }).join("\n");
+}
+function buildVocabActive(list){
+  const suf = D.rules.suffixes || {};
+  return list.map((x, i) => {
+    const L = [(i + 1) + ". " + x.word + (x.type !== "Слово" ? " [" + x.type + "]" : "") + " (Урок " + x.lesson + ")"];
+    L.push("   - Чтение: " + x.kana);
+    if (x.pos) L.push("   - Часть речи: " + x.pos);
+    L.push("   - Основное значение: " + x.meaning);
+    if (x.extra) L.push("   - Дополнительные значения: " + x.extra);
+    if (x.hint) L.push("   - Уточнение: " + x.hint);
+    if (x.rule) L.push("   - Правило употребления / образования: " + x.rule);
+    const s = suf[String(x.id)];
+    if (s) L.push("   - Что подставляется: " + s.fills + "; пример образования: " + s.example + " — " + s.translation);
+    if (x.restr) L.push("   - ОГРАНИЧЕНИЕ: " + x.restr);
+    if (x.particle) L.push("   - Управление (частица): " + x.particle);
+    if (x.example) L.push("   - Пример: " + x.example + (x.exampleRu ? " — " + x.exampleRu : ""));
+    if (x.note) L.push("   - Заметка из базы: " + x.note);
+    if (x.status === "Новое") L.push("   - Статус: новое слово (использовать осторожно, в простых контекстах)");
+    return L.join("\n");
+  }).join("\n");
+}
+function buildPassiveWords(list){
+  const groups = {};
+  list.forEach(x => { (groups[x.pos] = groups[x.pos] || []).push(x); });
+  return Object.keys(groups).sort().map(p =>
+    p + ": " + groups[p].sort(sortByLesson).map(x => x.word + " (" + x.kana + ") — " + stripBracketsShort(x.meaning) + (x.hint ? " [" + x.hint + "]" : "")).join("; ")).join("\n");
+}
+/* p: {lessons:[], gIds:Set, wIds:Set, n, diff, formats:[ключи], topic, incNew, passiveOn, limit} */
+function buildPrompt(p){
+  const lessons = p.lessons.slice().sort((a, b) => a - b);
+  const G = D.grammar.filter(x => p.gIds.has(x.id)).sort(sortByLesson);
+  const W = D.vocab.filter(x => p.wIds.has(x.id)).sort(sortByLesson);
+  const fm = FORMATS.filter(f => p.formats.indexOf(f[0]) >= 0).map(f => f[1]);
+  const passiveOn = p.passiveOn && p.limit > 0;
+  const pw = passiveOn ? shuffle(passiveWords(p.wIds, p.incNew)).slice(0, p.limit) : [];
+  const pg = passiveOn ? passiveGrammar(p.gIds).sort(sortByLesson) : [];
+  const usePassive = passiveOn && (pw.length || pg.length);
+  const P = [];
+  P.push("# РОЛЬ\nТы — мой персональный преподаватель и тренажёр японского языка по учебнику Genki I. Ты проводишь интерактивное занятие строго по материалу, указанному ниже. Общайся со мной на русском языке; японский используй в самих заданиях и исправлениях.");
+  P.push("# ПАРАМЕТРЫ ЗАНЯТИЯ\n" +
+    "- Выбранные уроки: " + lessons.map(n => lessonTitle(D, n)).join("; ") + "\n" +
+    "- Количество заданий: " + p.n + "\n" +
+    "- Уровень сложности: " + DIFFS[p.diff] + "\n" +
+    "- Форматы упражнений:\n" + fm.map(t => "  • " + t).join("\n") + "\n" +
+    "- Распределение по форматам: " + (fm.length > 1 ? "распредели задания между выбранными форматами примерно поровну и чередуй их" : "все задания должны соответствовать единственному выбранному формату") + "\n" +
+    "- Тема занятия: " + (p.topic ? p.topic : "не задана — самостоятельно подбирай подходящие контексты в рамках выбранной грамматики и лексики"));
+  P.push("# АКТИВНАЯ ГРАММАТИКА (" + G.length + ")\n" + (G.length
+    ? "Эти конструкции нужно тренировать в первую очередь. Каждая запись — отдельная конструкция или функция; не смешивай их между собой.\n\n" + buildGrammarActive(G)
+    : "Конструкции отдельно не выбраны. Тренируй грамматику выбранных уроков в целом, не выходя за её пределы."));
+  P.push("# АКТИВНАЯ ЛЕКСИКА (" + W.length + ")\n" + (W.length
+    ? "Используй именно эти слова (полный список, отмеченный мной):\n\n" + buildVocabActive(W)
+    : "Конкретные слова не выбраны. Используй только простую лексику выбранных уроков и не вводи новые слова без необходимости."));
+  const special = W.filter(x => x.type !== "Слово");
+  if (special.length) {
+    const types = [...new Set(special.map(x => x.type))];
+    P.push("# ТИПЫ ЗАПИСЕЙ\n" + types.map(t => "- " + t + ": " + (D.rules.types[t] || "")).join("\n"));
+  }
+  const pairs = (D.rules.pairs || []).filter(pr => pr.ids.some(i => p.wIds.has(i)));
+  if (pairs.length) P.push("# ПОХОЖИЕ ЗАПИСИ, КОТОРЫЕ НЕЛЬЗЯ ПУТАТЬ\n" + pairs.map(pr => "- " + pr.name + ": " + pr.diff).join("\n"));
+  if (usePassive) {
+    let t = "# ПАССИВНЫЙ МАТЕРИАЛ (только как фон)\nЭто слова и конструкции, которые я уже знаю. Их можно использовать для естественности и разнообразия предложений, но они НЕ являются целью задания. Ничего за пределами активного и пассивного списков не добавляй.";
+    if (pg.length) t += "\n\nГрамматика: " + pg.map(x => x.name).join("; ");
+    if (pw.length) t += "\n\nЛексика:\n" + buildPassiveWords(pw);
+    P.push(t);
+  }
+  const rules = [
+    "Основной акцент делай на выбранной грамматике. Примерно 70–80% заданий должны тренировать выбранные конструкции.",
+    usePassive
+      ? "Остальную грамматику бери только из пассивного списка и только при необходимости для естественного построения предложения."
+      : "Остальную изученную грамматику выбранных уроков используй только при необходимости для естественного построения предложения.",
+    usePassive
+      ? "Не используй неизвестную грамматику и лексику: всё, чего нет в активном и пассивном материале, считается неизвестным."
+      : "Не используй неизвестную грамматику: только выбранные конструкции и грамматику выбранных уроков.",
+    W.length
+      ? "Активную лексику старайся использовать в разных контекстах; в каждом задании применяй 1–2 слова из активного списка. Не вставляй слова искусственно, если они не подходят по смыслу."
+      : "Используй простую лексику выбранных уроков и не вставляй слова искусственно.",
+    usePassive ? "Пассивные слова используй только если без них предложение звучит неестественно." : null,
+    "Не добавляй новые слова без необходимости. Если в выбранном материале недостаточно лексики для естественного задания, упрости задание.",
+    "Не считай новую грамматику и новые слова изученными: статусы меняю только я.",
+    "Не давай подсказок до моей попытки ответить.",
+    "Выдавай только одно задание за раз. После моего ответа проверяй его и только потом переходи к следующему.",
+    "Проверяй грамматику, частицы, окончания, лексику и естественность формулировки.",
+    "Не считай допустимые альтернативные формулировки ошибками. Если ответ правильный, не придумывай ошибки.",
+    "Адаптируй задания по моим ошибкам, не выходя за пределы выбранной сложности.",
+    "Нумеруй задания («Задание 1 из " + p.n + "» и т. д.). После последнего задания сформируй отчёт о результатах занятия: сколько ответов полностью верно, с небольшими и с существенными ошибками, какие конструкции и слова вызвали трудности, что повторить. Затем выведи таблицу ошибок с колонками: Дата | Тема занятия | Грамматика / слово | Тип ошибки | Мой вариант | Исправленный вариант | Комментарий / что повторить."
+  ];
+  if (W.some(x => x.type === "Суффикс" || x.type === "Фраза-шаблон" || /\bN\b/.test(x.meaning + " " + x.word)))
+    rules.push(D.rules.notation + " Суффиксы не употребляй отдельно от слова, к которому они относятся; пиши готовую форму.");
+  if (W.some(x => x.restr)) rules.push("Строго соблюдай пометки «ОГРАНИЧЕНИЕ» у слов.");
+  if (W.some(x => x.status === "Новое")) rules.push("Слова с пометкой «новое слово» используй осторожно, в простых контекстах.");
+  P.push("# ПРАВИЛА ПРОВЕДЕНИЯ ЗАНЯТИЯ\n" + rules.filter(Boolean).map((r, i) => (i + 1) + ". " + r).join("\n"));
+  P.push("# ПРАВИЛА ПРОВЕРКИ ОТВЕТОВ\nПосле каждого моего ответа показывай:\n1. Оценку: полностью верно / небольшие ошибки / существенные ошибки.\n2. Мой вариант.\n3. Исправленный японский вариант (если ответ верен — подтверди его).\n4. Перевод.\n5. Объяснение каждой ошибки.\nЗатем переходи к следующему заданию.");
+  P.push("# КРАТКО О ГЛАВНОМ\nОдно задание за раз; без подсказок до моего ответа; только материал из списков выше; акцент на выбранной грамматике.");
+  P.push("# НАЧАЛО ЗАНЯТИЯ\nПосле получения этого сообщения не пиши длинной теории и не пересказывай параметры. Сразу выдай Задание 1.");
+  return P.join("\n\n");
+}
+
+/* ===== Интерфейс ===== */
+function readParams(){
+  return {lessons: [...state.lessons], gIds: new Set(state.g), wIds: new Set(state.w), n: Number($("num").value), diff: $("diff").value,
+    formats: [...state.formats], topic: $("topic").value.trim(), incNew: includeNew(), passiveOn: $("passiveOn").checked, limit: Number($("plimit").value)};
+}
+function validate(p){
+  const e = [];
+  if (!p.lessons.length) e.push("Выберите хотя бы один урок.");
+  if (!p.gIds.size && !p.wIds.size) e.push("Отметьте хотя бы одну конструкцию или одно слово.");
+  if (!p.formats.length) e.push("Выберите хотя бы один формат упражнений.");
+  if (!Number.isInteger(p.n) || p.n < 1 || p.n > 50) e.push("Количество заданий должно быть целым числом от 1 до 50.");
+  if (p.passiveOn && (!Number.isInteger(p.limit) || p.limit < 0)) e.push("«Сколько слов фона» — целое число от 0.");
+  return e;
+}
+function setMsg(t, cls){ const m = $("msg"); m.textContent = t; m.className = cls || ""; }
+function renderAll(){ renderLessons(); renderList("g"); renderList("w"); updatePassiveInfo(); }
+
+if (D) {
+  $("formats").innerHTML = FORMATS.map(f => '<label><input type="checkbox" data-f="' + f[0] + '"><span>' + esc(f[1]) + "</span></label>").join("");
+  $("formats").addEventListener("change", e => { const id = e.target.dataset.f; if (e.target.checked) state.formats.add(id); else state.formats.delete(id); });
+  $("lessons").addEventListener("click", e => {
+    const b = e.target.closest(".lesson"); if (!b) return;
+    const n = Number(b.dataset.n);
+    if (state.lessons.has(n)) state.lessons.delete(n); else state.lessons.add(n);
+    prune(); renderAll();
+  });
+  $("incNew").addEventListener("change", () => { prune(); renderAll(); });
+  $("passiveOn").addEventListener("change", () => { $("plimit").disabled = !$("passiveOn").checked; });
+  bindList("g"); bindList("w");
+  $("gen").addEventListener("click", () => {
+    const p = readParams(), errs = validate(p);
+    if (errs.length) { setMsg(errs.join(" "), "err"); return; }
+    $("out").value = buildPrompt(p);
+    setMsg("Промт сформирован: грамматика — " + p.gIds.size + ", слова — " + p.wIds.size + ".", "ok");
+  });
+  $("copy").addEventListener("click", async () => {
+    const ta = $("out");
+    if (!ta.value.trim()) { setMsg("Сначала сформируйте промт.", "err"); return; }
+    const done = await copyText(ta.value, ta);
+    if (done) setMsg("Промт скопирован в буфер обмена.", "ok");
+    else { ta.focus(); ta.select(); setMsg("Автоматическое копирование недоступно: текст выделен, нажмите Ctrl+C.", "err"); }
+  });
+  $("remind").addEventListener("click", async () => {
+    const tmp = document.createElement("textarea"); tmp.value = REMINDER; tmp.style.position = "fixed"; tmp.style.opacity = "0"; document.body.appendChild(tmp);
+    const done = await copyText(REMINDER, tmp); document.body.removeChild(tmp);
+    setMsg(done ? "Напоминание скопировано. Вставьте его в чат." : "Не удалось скопировать напоминание автоматически.", done ? "ok" : "err");
+  });
+  renderAll();
+}
+</script>
+</body>
+</html>
